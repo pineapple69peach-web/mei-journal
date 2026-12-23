@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#A67B5B" />
+  <title>莓海手帳</title>
+  <style>
+    :root {
+      --bg: #f6efe9;
+      --card: rgba(255, 255, 255, 0.72);
+      --bar: rgba(255, 255, 255, 0.88);
+      --ink: #4e342e;
+      --accent: #a67b5b;
+      --border: rgba(78, 52, 46, 0.16);
+    }
+    body.dark {
+      --bg: #111111;
+      --card: rgba(28, 28, 30, 0.74);
+      --bar: rgba(20, 20, 22, 0.9);
+      --ink: #ffffff;
+      --accent: #b88b68;
+      --border: rgba(255, 255, 255, 0.18);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 72px 14px 96px;
+    }
+    header {
+      position: fixed; top: 0; left: 0; right: 0; height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; background: var(--bar); backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border); z-index: 20;
+    }
+    .card {
+      background: var(--card); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 18px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, textarea, select, button {
+      font: inherit; color: var(--ink); border-radius: 12px;
+      border: 1px solid var(--border); padding: 9px 12px;
+      background: rgba(255,255,255,0.22);
+    }
+    button { cursor: pointer; background: var(--accent); color: #fff; border: none; }
+    button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--border); }
+    textarea { width: 100%; min-height: 90px; }
+    .entry { padding: 10px 0; border-top: 1px solid var(--border); }
+    .entry:first-child { border-top: none; }
+    .muted { opacity: 0.72; font-size: 0.88em; }
+    nav.bottom {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 64px;
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+      padding: 8px 12px; background: var(--bar); backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border); z-index: 20;
+    }
+    nav.bottom button { background: transparent; color: var(--ink); padding: 6px; font-size: 13px; }
+    nav.bottom button.active { background: var(--accent); color: #fff; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong id="bookTitle">莓海手帳</strong>
+    <div class="row">
+      <button class="ghost" id="themeBtn" type="button">深淺</button>
+      <button class="ghost" id="syncBtn" type="button">同步</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <section id="tab-diary" class="card">
+      <h3>日記</h3>
+      <div class="row">
+        <input id="diaryDate" type="date" />
+        <input id="diaryMood" placeholder="心情" style="width:96px" />
+        <input id="diaryWords" type="number" placeholder="寫字數" style="width:100px" />
+      </div>
+      <div style="margin-top:8px"><textarea id="diaryText" placeholder="寫下今天的內容..."></textarea></div>
+      <div style="margin-top:8px"><button id="addDiary" type="button">儲存日記</button></div>
+      <div id="diaryList" style="margin-top:12px"></div>
+    </section>
+
+    <section id="tab-period" class="card hidden">
+      <h3>經期</h3>
+      <div class="row">
+        <input id="periodDate" type="date" />
+        <select id="periodType">
+          <option value="start">開始</option>
+          <option value="end">結束</option>
+        </select>
+        <button id="addPeriod" type="button">記錄</button>
+      </div>
+      <p class="muted" id="periodSummary"></p>
+      <div id="periodList"></div>
+    </section>
+
+    <section id="tab-memo" class="card hidden">
+      <h3>隨手記</h3>
+      <textarea id="memoText" placeholder="靈感、碎碎念..."></textarea>
+      <div style="margin-top:8px"><button id="addMemo" type="button">新增隨手記</button></div>
+      <div id="memoList" style="margin-top:12px"></div>
+    </section>
+
+    <section id="tab-watch" class="card hidden">
+      <h3>觀影</h3>
+      <div class="row">
+        <input id="watchTitle" placeholder="片名" />
+        <input id="watchRating" type="number" min="1" max="5" placeholder="1-5星" style="width:88px" />
+        <button id="addWatch" type="button">新增</button>
+      </div>
+      <div id="watchList" style="margin-top:12px"></div>
+    </section>
+
+    <section id="tab-account" class="card hidden">
+      <h3>帳號與雲端同步</h3>
+      <div class="row" style="margin-bottom:8px">
+        <input id="googleClientId" placeholder="Google OAuth Client ID" style="flex:1;min-width:220px" />
+        <button id="saveClientId" type="button">儲存</button>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <button id="googleSyncBtn" type="button">Google 帳號登入並同步</button>
+        <button class="ghost" id="exportBtn" type="button">匯出備份檔</button>
+        <label class="ghost" style="padding:9px 12px;border-radius:12px;cursor:pointer">
+          匯入備份檔 <input id="importFile" type="file" accept="application/json" class="hidden" />
+        </label>
+      </div>
+      <p class="muted" id="syncStatus">尚未同步</p>
+    </section>
+  </main>
+
+  <nav class="bottom">
+    <button data-tab="diary" class="active" type="button">日記</button>
+    <button data-tab="period" type="button">經期</button>
+    <button data-tab="memo" type="button">隨手記</button>
+    <button data-tab="watch" type="button">觀影</button>
+    <button data-tab="account" type="button">帳號</button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'mei_journal_clean_v1';
+    const CLIENT_KEY = 'mei_google_client_id';
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+    const BACKUP_NAME = 'mei-journal-backup.json';
+
+    const emptyState = () => ({ updatedAt: 0, dark: false, diary: [], period: [], memo: [], watch: [] });
+    let state = loadState();
+    let tokenClient = null;
+    let accessToken = null;
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        return raw ? { ...emptyState(), ...raw } : emptyState();
+      } catch {
+        return emptyState();
+      }
+    }
+
+    function commit(touchTime = true) {
+      if (touchTime) state.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      document.body.classList.toggle('dark', !!state.dark);
+      render();
+    }
+
+    function setStatus(msg) {
+      document.getElementById('syncStatus').textContent = msg;
+    }
+
+    function render() {
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      document.getElementById('diaryList').innerHTML = state.diary.map(x =>
+        `<div class="entry"><strong>${esc(x.date)}</strong> · ${esc(x.mood)} · ${x.words || 0}字<div>${esc(x.text)}</div></div>`
+      ).join('') || '<p class="muted">尚無紀錄</p>';
+
+      const starts = state.period.filter(p => p.type === 'start').sort((a,b) => b.date.localeCompare(a.date));
+      document.getElementById('periodSummary').textContent = starts[0]
+        ? `最近開始：${starts[0].date}（預計下次：${addDays(starts[0].date, 28)}）`
+        : '尚未記錄經期';
+      document.getElementById('periodList').innerHTML = state.period.map(x =>
+        `<div class="entry">${esc(x.date)} — ${x.type === 'start' ? '開始' : '結束'}</div>`
+      ).join('');
+
+      document.getElementById('memoList').innerHTML = state.memo.map(x =>
+        `<div class="entry"><span class="muted">${esc(x.time)}</span><div>${esc(x.text)}</div></div>`
+      ).join('') || '<p class="muted">尚無紀錄</p>';
+
+      document.getElementById('watchList').innerHTML = state.watch.map(x =>
+        `<div class="entry">${esc(x.title)} · ${'★'.repeat(Math.max(0, Math.min(5, Number(x.rating) || 0)))}</div>`
+      ).join('') || '<p class="muted">尚無紀錄</p>';
+    }
+
+    function addDays(iso, days) {
+      const d = new Date(iso + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function loadGis() {
+      return new Promise((resolve, reject) => {
+        if (window.google?.accounts?.oauth2) return resolve();
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('無法載入 Google 登入元件'));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function getToken() {
+      const clientId = localStorage.getItem(CLIENT_KEY) || document.getElementById('googleClientId').value.trim();
+      if (!clientId) throw new Error('請先在「帳號」分頁填入 Google OAuth Client ID');
+      if (accessToken) return accessToken;
+      await loadGis();
+      return new Promise((resolve, reject) => {
+        tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: DRIVE_SCOPE,
+          callback: (r) => r.error ? reject(new Error(r.error)) : resolve(accessToken = r.access_token)
+        });
+        tokenClient.requestAccessToken({ prompt: '' });
+      });
+    }
+
+    async function syncGoogleDrive() {
+      try {
+        setStatus('連線 Google 雲端硬碟中...');
+        const token = await getToken();
+        const q = encodeURIComponent(`name='${BACKUP_NAME}' and trashed=false`);
+        const listRes = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!listRes.ok) throw new Error('查詢雲端檔案失敗');
+        const file = (await listRes.json()).files?.[0];
+
+        if (file) {
+          const mediaRes = await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const remote = await mediaRes.json();
+          if ((remote.updatedAt || 0) > (state.updatedAt || 0)) {
+            state = { ...emptyState(), ...remote };
+            commit(false);
+            setStatus('已從雲端還原較新資料');
+            return;
+          }
+        }
+
+        const boundary = 'mei_sync_boundary';
+        const meta = file ? { mimeType: 'application/json' } : { name: BACKUP_NAME, parents: ['appDataFolder'], mimeType: 'application/json' };
+        const body =
+          `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(meta)}\r\n` +
+          `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(state)}\r\n--${boundary}--`;
+
+        const url = file
+          ? `https://www.googleapis.com/upload/drive/v3/files/${file.id}?uploadType=multipart`
+          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+        const upRes = await fetch(url, {
+          method: file ? 'PATCH' : 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` },
+          body
+        });
+        if (!upRes.ok) throw new Error('上傳雲端備份失敗');
+        setStatus(`已同步至 Google 雲端（${new Date(state.updatedAt || Date.now()).toLocaleString('zh-TW')}）`);
+      } catch (e) {
+        accessToken = null;
+        setStatus(e.message || '同步失敗');
+      }
+    }
+
+    document.querySelectorAll('nav.bottom button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('nav.bottom button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
+        document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('diaryDate').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('periodDate').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('googleClientId').value = localStorage.getItem(CLIENT_KEY) || '';
+
+    document.getElementById('addDiary').onclick = () => {
+      state.diary.unshift({
+        date: document.getElementById('diaryDate').value,
+        mood: document.getElementById('diaryMood').value.trim(),
+        words: Number(document.getElementById('diaryWords').value || 0),
+        text: document.getElementById('diaryText').value.trim()
+      });
+      document.getElementById('diaryText').value = '';
+      commit();
+    };
+
+    document.getElementById('addPeriod').onclick = () => {
+      state.period.unshift({
+        date: document.getElementById('periodDate').value,
+        type: document.getElementById('periodType').value
+      });
+      commit();
+    };
+
+    document.getElementById('addMemo').onclick = () => {
+      const text = document.getElementById('memoText').value.trim();
+      if (!text) return;
+      state.memo.unshift({ time: new Date().toLocaleString('zh-TW'), text });
+      document.getElementById('memoText').value = '';
+      commit();
+    };
+
+    document.getElementById('addWatch').onclick = () => {
+      const title = document.getElementById('watchTitle').value.trim();
+      if (!title) return;
+      state.watch.unshift({ title, rating: document.getElementById('watchRating').value || 0 });
+      document.getElementById('watchTitle').value = '';
+      commit();
+    };
+
+    document.getElementById('saveClientId').onclick = () => {
+      localStorage.setItem(CLIENT_KEY, document.getElementById('googleClientId').value.trim());
+      setStatus('已儲存 Client ID');
+    };
+
+    document.getElementById('themeBtn').onclick = () => { state.dark = !state.dark; commit(false); };
+    document.getElementById('syncBtn').onclick = syncGoogleDrive;
+    document.getElementById('googleSyncBtn').onclick = syncGoogleDrive;
+
+    document.getElementById('exportBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `mei-journal-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    };
+
+    document.getElementById('importFile').onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      state = { ...emptyState(), ...JSON.parse(await file.text()) };
+      commit();
+      setStatus('已匯入備份檔');
+    };
+
+    commit(false);
+  </script>
+</body>
+</html>
